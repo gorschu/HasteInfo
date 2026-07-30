@@ -72,7 +72,8 @@ and probably more than you care to see on a daily basis. All customization optio
 | detail expand                       | verbose                                                | Set UI to verbose summary, show party details, show breakdown |
 | detail collapse                     | collapsed, min, minimal                                | Set UI to minimal summary, hides party details, hides breakdown |
 | detail reset                        |                                                        | Reset UI to defaults for summary, party details, breakdown |
-| report                              |                                                        | Force send a report of stats to the UI and GearSwap without recalculating them |
+| report                              |                                                        | Force a report through the configured output without recalculating stats |
+| output `mode`                       | reporting                                              | Set report output to `gearswap` or `shadow`; omit mode to display the current setting |
 | equipmenthaste `percent`            | gearhaste, eqhaste                                     | Show or set the current main job's assumed equipment haste from 0 through 25% |
 | equipmenthaste reset                |                                                        | Clear the current main job's override and use the default assumption |
 | pause                               | freeze, stop, halt, off, disable                       | Stop calculating your stats and stops reports, turns UI red, continues tracking buffs/debuffs |
@@ -90,6 +91,8 @@ and probably more than you care to see on a daily basis. All customization optio
 More info about customization options:
 * "Whitelist" is a bit of a misnomer. I kept the same name that GearInfo uses for familiarity. It allows you to override the assumed default geomancy and march potencies that you get from other players.
   * Trusts are already calculated with correct potencies and do not need to be added to this list.
+* Output mode defaults to `gearswap`, preserving normal HasteInfo behavior. `shadow` continues calculating and updating the UI, but never sends
+  `gs c hasteinfo`. It writes changed calculation snapshots as JSON Lines to `logs/<character>-shadow-<date>.jsonl` for comparison with another reporter.
 
 ### Enable HasteInfo via SilverLibs
 

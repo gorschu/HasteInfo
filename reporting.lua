@@ -2,6 +2,78 @@
 -- Reporting functions
 -------------------------------------------------------------------------------
 
+local last_shadow_signature
+
+local function shadow_signature(equipment_haste, equipment_haste_source)
+  return table.concat({
+    player.main_job,
+    equipment_haste,
+    equipment_haste_source,
+    stats.haste.ma.uncapped.fraction,
+    stats.haste.ma.actual.fraction,
+    stats.haste.ja.uncapped.fraction,
+    stats.haste.ja.actual.fraction,
+    stats.haste.debuff.uncapped.fraction,
+    stats.haste.debuff.actual.fraction,
+    stats.haste.total.uncapped.fraction,
+    stats.haste.total.actual.fraction,
+    stats.dual_wield.traits,
+    stats.dual_wield.total_needed,
+    stats.dual_wield.actual_needed,
+  }, '|')
+end
+
+local function shadow_snapshot(equipment_haste, equipment_haste_source)
+  return string.format(
+      '{"schema":"hasteinfo.shadow.v1","timestamp":"%s",'
+      ..'"character":"%s","job":"%s",'
+      ..'"equipment_haste":{"fraction":%d,"source":"%s"},'
+      ..'"haste":{"magic":{"uncapped":%d,"actual":%d},'
+      ..'"job_ability":{"uncapped":%d,"actual":%d},'
+      ..'"debuff":{"uncapped":%d,"actual":%d},'
+      ..'"total":{"uncapped":%d,"actual":%d}},'
+      ..'"dual_wield":{"traits":%d,"total_needed":%d,"actual_needed":%d}}',
+      os.date('!%Y-%m-%dT%H:%M:%SZ'),
+      player.name,
+      player.main_job,
+      equipment_haste,
+      equipment_haste_source,
+      stats.haste.ma.uncapped.fraction,
+      stats.haste.ma.actual.fraction,
+      stats.haste.ja.uncapped.fraction,
+      stats.haste.ja.actual.fraction,
+      stats.haste.debuff.uncapped.fraction,
+      stats.haste.debuff.actual.fraction,
+      stats.haste.total.uncapped.fraction,
+      stats.haste.total.actual.fraction,
+      stats.dual_wield.traits,
+      stats.dual_wield.total_needed,
+      stats.dual_wield.actual_needed)
+end
+
+local function log_shadow_snapshot(force_update)
+  local equipment_haste_percent, equipment_haste_source =
+      get_assumed_equipment_haste_percent()
+  local equipment_haste =
+      haste_calculator.equipment_haste_fraction(equipment_haste_percent)
+  local signature =
+      shadow_signature(equipment_haste, equipment_haste_source)
+  if not force_update and signature == last_shadow_signature then
+    return
+  end
+  last_shadow_signature = signature
+
+  local filename = windower.addon_path..'logs/'..player.name
+      ..'-shadow-'..os.date('%Y%m%d')..'.jsonl'
+  local file, err = io.open(filename, 'a')
+  if not file then
+    log('Unable to write shadow snapshot: '..tostring(err))
+    return
+  end
+  file:write(shadow_snapshot(equipment_haste, equipment_haste_source)..'\n')
+  file:close()
+end
+
 -- Report latest stats
 function report(skip_recalculate_stats, force_update)
   if reports_paused then return end
@@ -14,10 +86,13 @@ function report(skip_recalculate_stats, force_update)
   -- Update UI
   update_ui_text()
 
-  -- Send report to GearSwap
+  -- Publish the report through the configured output.
   local dw_needed = stats.dual_wield.actual_needed
-  if (old_dw_needed ~= dw_needed) or force_update then
+  if settings.output_mode == 'gearswap'
+      and ((old_dw_needed ~= dw_needed) or force_update) then
     windower.send_command('gs c hasteinfo '..dw_needed)
+  elseif settings.output_mode == 'shadow' then
+    log_shadow_snapshot(force_update)
   end
 end
 

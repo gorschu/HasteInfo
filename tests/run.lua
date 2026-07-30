@@ -107,4 +107,53 @@ assert_equal(result.dual_wield.total_needed, -1,
 assert_equal(result.dual_wield.actual_needed, -1,
     'no dual wield capability has no gear target')
 
+local sent_commands = {}
+local shadow_lines = {}
+local real_io_open = io.open
+
+settings = {output_mode='shadow'}
+stats = calculate({magic_haste=307})
+player = {name='Test', main_job='COR'}
+reports_paused = false
+haste_calculator = calculation
+windower = {
+  addon_path = '/unused/',
+  send_command = function(command)
+    sent_commands[#sent_commands + 1] = command
+  end,
+}
+function update_ui_text() end
+function get_assumed_equipment_haste_percent()
+  return 25, 'default'
+end
+function log(message)
+  error(message, 2)
+end
+io.open = function()
+  return {
+    write = function(_, value)
+      shadow_lines[#shadow_lines + 1] = value
+    end,
+    close = function() end,
+  }
+end
+
+dofile('reporting.lua')
+report(true, true)
+assert_equal(#sent_commands, 0,
+    'shadow output does not send a GearSwap command')
+assert_equal(#shadow_lines, 1,
+    'shadow output writes a comparison snapshot')
+assert_equal(shadow_lines[1]:match('"schema":"([^"]+)"'),
+    'hasteinfo.shadow.v1', 'shadow snapshot has a versioned schema')
+
+settings.output_mode = 'gearswap'
+report(true, true)
+assert_equal(sent_commands[1], 'gs c hasteinfo 41',
+    'GearSwap output preserves the existing command contract')
+assert_equal(#shadow_lines, 1,
+    'GearSwap output does not write a shadow snapshot')
+
+io.open = real_io_open
+
 print(('ok - %d assertions'):format(test_count))

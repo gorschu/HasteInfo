@@ -136,6 +136,7 @@ default_settings = {
   summary_mode = 2,
   assumed_equipment_haste_percent=25,
   assumed_equipment_haste_by_job={},
+  output_mode='gearswap',
   default_geomancy=10,
   default_march=8,
   whitelist_enabled=true,

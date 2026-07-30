@@ -104,6 +104,13 @@ function init()
 
   settings, ui_settings = load_settings(default_settings, default_ui_settings)
   validate_equipment_haste_settings()
+  if settings.output_mode ~= 'gearswap' and settings.output_mode ~= 'shadow' then
+    local invalid_mode = tostring(settings.output_mode)
+    settings.output_mode = default_settings.output_mode
+    windower.add_to_chat(123, chat_d_blue
+        ..'HasteInfo: Invalid output mode "'..invalid_mode
+        ..'"; using '..settings.output_mode..'.')
+  end
   whitelist = load_whitelist()
   ui = load_ui(ui_settings)
 
@@ -2082,8 +2089,29 @@ windower.register_event('addon command', function(cmd, ...)
       if args[1] == 'false' then
         skip_recalculate = false
       end
-      report(skip_recalculate, true) -- Force report to send
-      windower.add_to_chat(001, chat_d_blue..'HasteInfo: '..(not skip_recalculate and 'Recalculating stats and s' or 'S')..'ending report as requested.')
+      report(skip_recalculate, true) -- Force the configured report output
+      windower.add_to_chat(001, chat_d_blue..'HasteInfo: '
+          ..(not skip_recalculate and 'Recalculated and p' or 'P')
+          ..'ublished a '..settings.output_mode..' report as requested.')
+    elseif S{'output', 'reporting'}:contains(cmd) then
+      if not args[1] then
+        windower.add_to_chat(001, chat_d_blue
+            ..'HasteInfo: Output mode is '..chat_white
+            ..settings.output_mode..chat_d_blue..'.')
+      else
+        local mode = args[1] == 'gs' and 'gearswap' or args[1]
+        if mode ~= 'gearswap' and mode ~= 'shadow' then
+          windower.add_to_chat(123, chat_d_blue
+              ..'HasteInfo: Output mode must be gearswap or shadow.')
+        else
+          settings.output_mode = mode
+          save_settings()
+          report(false, true)
+          windower.add_to_chat(001, chat_d_blue
+              ..'HasteInfo: Output mode set to '..chat_white
+              ..mode..chat_d_blue..'.')
+        end
+      end
     elseif S{'equipmenthaste', 'gearhaste', 'eqhaste'}:contains(cmd) then
       local job = player.main_job
       if not args[1] then
@@ -2253,6 +2281,7 @@ windower.register_event('addon command', function(cmd, ...)
 			windower.add_to_chat(6, chat_l_blue..	'    reset ' .. chat_white .. ': Reset details to default settings')
       windower.add_to_chat(6, chat_l_blue..	'//hi pause ' .. chat_white .. ': Pause haste reports (but continues processing)')
       windower.add_to_chat(6, chat_l_blue..	'//hi play ' .. chat_white .. ': Unpause haste reports (but continues processing)')
+      windower.add_to_chat(6, chat_l_blue..	'//hi output [gearswap|shadow] ' .. chat_white .. ': Show or set report output')
       windower.add_to_chat(6, chat_l_blue..	'//hi equipmenthaste [0-25|reset] ' .. chat_white .. ': Show or set current job equipment haste')
       windower.add_to_chat(6, chat_l_blue..	'//hi defaultpotency ' .. chat_white .. ': Toggle defaults between min/max')
 			windower.add_to_chat(6, chat_l_blue..	'    geo [num] ' .. chat_white .. ': Set default potency for Geomancy')

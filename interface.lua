@@ -83,6 +83,9 @@ function update_ui_text(force_update)
 
   if settings.summary_mode > 0 then
     local str = ' '..default_color
+    if settings.output_mode == 'shadow' then
+      str = str..'[SHADOW] '
+    end
     if dw_needed == -1 then
       str = str..'DW: N/A'
     else
