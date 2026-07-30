@@ -73,7 +73,8 @@ and probably more than you care to see on a daily basis. All customization optio
 | detail collapse                     | collapsed, min, minimal                                | Set UI to minimal summary, hides party details, hides breakdown |
 | detail reset                        |                                                        | Reset UI to defaults for summary, party details, breakdown |
 | report                              |                                                        | Force send a report of stats to the UI and GearSwap without recalculating them |
-| equipmenthaste `percent`            | gearhaste, eqhaste                                     | Show or set assumed equipment haste from 0 through 25% |
+| equipmenthaste `percent`            | gearhaste, eqhaste                                     | Show or set the current main job's assumed equipment haste from 0 through 25% |
+| equipmenthaste reset                |                                                        | Clear the current main job's override and use the default assumption |
 | pause                               | freeze, stop, halt, off, disable                       | Stop calculating your stats and stops reports, turns UI red, continues tracking buffs/debuffs |
 | unpause                             | play, resume, continue, start, on, enable              | Resume calculating buffs, sending reports, and sets UI back to normal colors |
 | defaultpotency                      |                                                        | Toggle the default assumed potencies of geomancy and march spells between min and max values |
@@ -211,9 +212,10 @@ Sources of Haste accounted for:
 ### Assumptions
 
 * HasteInfo uses an explicit equipment-haste assumption in order to avoid the GearInfo feedback loop described above. It defaults to the equipment-haste
-  cap of 25% (256/1024). Run `//hi equipmenthaste` to display the current assumption or `//hi equipmenthaste 20` to change and save it. The configured
-  percentage is converted to the internal /1024 representation by rounding down. This is the effective equipment-haste category value, not the sum of
-  the percentages printed on your items; use 25 for a capped set even if its item descriptions add up to 26.
+  cap of 25% (256/1024). Assumptions are saved per character and main job, with 25% as the fallback for jobs without an override. Run
+  `//hi equipmenthaste` to display the current job's assumption, `//hi equipmenthaste 20` to change and save it, or `//hi equipmenthaste reset` to clear
+  that job's override. The configured percentage is converted to the internal /1024 representation by rounding down. This is the effective equipment-haste
+  category value, not the sum of the percentages printed on your items; use 25 for a capped set even if its item descriptions add up to 26.
 * All GEOs have Idris (can override per-player with the whitelist feature)
 * All BRDs have max bonus to Marches (can override per-player with the whitelist feature)
 * BRDs are not overwriting other BRD's songs (but ok if they overwrite their own), and that all their song durations are consistent (at least within a song

@@ -43,6 +43,30 @@ assert_equal(invalid, nil, 'equipment haste above the cap is rejected')
 assert_equal(invalid_err, 'equipment haste must be a number from 0 through 25',
     'invalid equipment haste includes a useful error')
 
+local resolved, source =
+    calculation.resolve_equipment_haste_percent(25, {COR=23}, 'COR')
+assert_equal(resolved, 23, 'current main job equipment haste is selected')
+assert_equal(source, 'job', 'job override source is reported')
+
+resolved, source =
+    calculation.resolve_equipment_haste_percent(25, {COR=23}, 'RDM')
+assert_equal(resolved, 25, 'jobs without an override use the fallback')
+assert_equal(source, 'default', 'fallback source is reported')
+
+resolved, source =
+    calculation.resolve_equipment_haste_percent(25, {COR=23}, 'cor')
+assert_equal(resolved, 23, 'main job lookup is case insensitive')
+
+resolved, source =
+    calculation.resolve_equipment_haste_percent(25, {cor=22}, 'COR')
+assert_equal(resolved, 22, 'human-edited lowercase job keys are supported')
+
+local invalid_policy, policy_err =
+    calculation.resolve_equipment_haste_percent(25, 'COR=23', 'COR')
+assert_equal(invalid_policy, nil, 'non-table job overrides are rejected')
+assert_equal(policy_err, 'equipment haste job overrides must be a table',
+    'invalid override configuration includes a useful error')
+
 local result = calculate()
 assert_equal(result.haste.total.actual.fraction, 256,
     'equipment haste contributes to total haste')

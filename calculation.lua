@@ -44,6 +44,30 @@ function calculation.equipment_haste_fraction(value)
   return math.floor(value / 100 * DENOMINATOR)
 end
 
+function calculation.resolve_equipment_haste_percent(
+    fallback, job_overrides, main_job)
+  if type(job_overrides) ~= 'table' then
+    return nil, 'equipment haste job overrides must be a table'
+  end
+
+  local job = type(main_job) == 'string' and main_job:upper() or nil
+  local value = job and job_overrides[job] or nil
+  if value == nil and job then
+    value = job_overrides[job:lower()]
+  end
+  local source = value ~= nil and 'job' or 'default'
+  if value == nil then
+    value = fallback
+  end
+
+  local _, err = calculation.equipment_haste_fraction(value)
+  if err then
+    return nil, err
+  end
+
+  return value, source
+end
+
 function calculation.calculate(input)
   input = input or {}
 

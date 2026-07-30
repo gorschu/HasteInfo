@@ -103,17 +103,7 @@ function init()
   update_player_info()
 
   settings, ui_settings = load_settings(default_settings, default_ui_settings)
-  local _, equipment_haste_error =
-      haste_calculator.equipment_haste_fraction(
-          settings.assumed_equipment_haste_percent)
-  if equipment_haste_error then
-    local invalid_value = tostring(settings.assumed_equipment_haste_percent)
-    settings.assumed_equipment_haste_percent =
-        default_settings.assumed_equipment_haste_percent
-    windower.add_to_chat(123, chat_d_blue
-        ..'HasteInfo: Invalid assumed equipment haste "'..invalid_value
-        ..'"; using '..settings.assumed_equipment_haste_percent..'%.')
-  end
+  validate_equipment_haste_settings()
   whitelist = load_whitelist()
   ui = load_ui(ui_settings)
 
@@ -1363,6 +1353,55 @@ function percent(val)
   return result
 end
 
+function validate_equipment_haste_settings()
+  local _, fallback_error =
+      haste_calculator.equipment_haste_fraction(
+          settings.assumed_equipment_haste_percent)
+  if fallback_error then
+    local invalid_value = tostring(settings.assumed_equipment_haste_percent)
+    settings.assumed_equipment_haste_percent =
+        default_settings.assumed_equipment_haste_percent
+    windower.add_to_chat(123, chat_d_blue
+        ..'HasteInfo: Invalid default equipment haste "'..invalid_value
+        ..'"; using '..settings.assumed_equipment_haste_percent..'%.')
+  end
+
+  if type(settings.assumed_equipment_haste_by_job) ~= 'table' then
+    settings.assumed_equipment_haste_by_job = {}
+    windower.add_to_chat(123, chat_d_blue
+        ..'HasteInfo: Invalid equipment haste job overrides; ignoring them.')
+    return
+  end
+
+  local invalid_jobs = {}
+  for job, value in pairs(settings.assumed_equipment_haste_by_job) do
+    local _, err = haste_calculator.equipment_haste_fraction(value)
+    if err then
+      invalid_jobs[#invalid_jobs + 1] = job
+      windower.add_to_chat(123, chat_d_blue
+          ..'HasteInfo: Invalid '..tostring(job)
+          ..' equipment haste "'..tostring(value)..'"; ignoring it.')
+    end
+  end
+  for _, job in ipairs(invalid_jobs) do
+    settings.assumed_equipment_haste_by_job[job] = nil
+  end
+end
+
+function get_assumed_equipment_haste_percent()
+  local value, source_or_error =
+      haste_calculator.resolve_equipment_haste_percent(
+          settings.assumed_equipment_haste_percent,
+          settings.assumed_equipment_haste_by_job,
+          player.main_job)
+  if value then
+    return value, source_or_error
+  end
+
+  log('Unable to resolve assumed equipment haste: '..source_or_error)
+  return default_settings.assumed_equipment_haste_percent, 'default'
+end
+
 -- Use the indi- and geo- tables to select the strongest haste effect
 function get_geomancy_effect(member)
   if not member or not member.buffs then return end
@@ -2046,15 +2085,27 @@ windower.register_event('addon command', function(cmd, ...)
       report(skip_recalculate, true) -- Force report to send
       windower.add_to_chat(001, chat_d_blue..'HasteInfo: '..(not skip_recalculate and 'Recalculating stats and s' or 'S')..'ending report as requested.')
     elseif S{'equipmenthaste', 'gearhaste', 'eqhaste'}:contains(cmd) then
+      local job = player.main_job
       if not args[1] then
+        local value, source = get_assumed_equipment_haste_percent()
         local equipment_haste =
-            haste_calculator.equipment_haste_fraction(
-                settings.assumed_equipment_haste_percent)
+            haste_calculator.equipment_haste_fraction(value)
         windower.add_to_chat(001, chat_d_blue
-            ..'HasteInfo: Assuming '..chat_white
-            ..settings.assumed_equipment_haste_percent
+            ..'HasteInfo: '..job..' assumes '..chat_white
+            ..value
             ..'% equipment haste ('..equipment_haste..'/1024)'
-            ..chat_d_blue..'.')
+            ..chat_d_blue..' from the '..source..' setting.')
+      elseif S{'reset', 'clear'}:contains(args[1]) then
+        settings.assumed_equipment_haste_by_job[job] = nil
+        local value = get_assumed_equipment_haste_percent()
+        local equipment_haste =
+            haste_calculator.equipment_haste_fraction(value)
+        save_settings()
+        report(false, true)
+        windower.add_to_chat(001, chat_d_blue
+            ..'HasteInfo: Cleared the '..job
+            ..' equipment haste override; using '..chat_white..value
+            ..'% ('..equipment_haste..'/1024)'..chat_d_blue..'.')
       else
         local value = tonumber(args[1])
         local equipment_haste, err =
@@ -2063,11 +2114,11 @@ windower.register_event('addon command', function(cmd, ...)
           windower.add_to_chat(123, chat_d_blue
               ..'HasteInfo: Invalid value; '..err..'.')
         else
-          settings.assumed_equipment_haste_percent = value
+          settings.assumed_equipment_haste_by_job[job] = value
           save_settings()
           report(false, true)
           windower.add_to_chat(001, chat_d_blue
-              ..'HasteInfo: Now assuming '..chat_white..value
+              ..'HasteInfo: '..job..' now assumes '..chat_white..value
               ..'% equipment haste ('..equipment_haste..'/1024)'
               ..chat_d_blue..'.')
         end
@@ -2202,7 +2253,7 @@ windower.register_event('addon command', function(cmd, ...)
 			windower.add_to_chat(6, chat_l_blue..	'    reset ' .. chat_white .. ': Reset details to default settings')
       windower.add_to_chat(6, chat_l_blue..	'//hi pause ' .. chat_white .. ': Pause haste reports (but continues processing)')
       windower.add_to_chat(6, chat_l_blue..	'//hi play ' .. chat_white .. ': Unpause haste reports (but continues processing)')
-      windower.add_to_chat(6, chat_l_blue..	'//hi equipmenthaste [0-25] ' .. chat_white .. ': Show or set assumed equipment haste')
+      windower.add_to_chat(6, chat_l_blue..	'//hi equipmenthaste [0-25|reset] ' .. chat_white .. ': Show or set current job equipment haste')
       windower.add_to_chat(6, chat_l_blue..	'//hi defaultpotency ' .. chat_white .. ': Toggle defaults between min/max')
 			windower.add_to_chat(6, chat_l_blue..	'    geo [num] ' .. chat_white .. ': Set default potency for Geomancy')
 			windower.add_to_chat(6, chat_l_blue..	'    march [num] ' .. chat_white .. ': Set default potency for Marches')

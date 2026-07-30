@@ -70,8 +70,9 @@ function calculate_stats()
     stats['haste']['ja']['uncapped']['fraction'] = stats['haste']['ja']['uncapped']['fraction'] + me.samba.potency
   end
 
+  local equipment_haste_percent = get_assumed_equipment_haste_percent()
   local result, err = haste_calculator.calculate({
-    equipment_haste_percent = settings.assumed_equipment_haste_percent,
+    equipment_haste_percent = equipment_haste_percent,
     magic_haste = stats.haste.ma.uncapped.fraction,
     job_ability_haste = stats.haste.ja.uncapped.fraction,
     debuff = stats.haste.debuff.uncapped.fraction,
