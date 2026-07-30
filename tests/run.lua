@@ -1,0 +1,86 @@
+package.path = './?.lua;'..package.path
+
+local calculation = require('calculation')
+
+local test_count = 0
+
+local function assert_equal(actual, expected, label)
+  test_count = test_count + 1
+  if actual ~= expected then
+    error(('%s: expected %s, got %s'):format(
+        label, tostring(expected), tostring(actual)), 2)
+  end
+end
+
+local function calculate(overrides)
+  local input = {
+    equipment_haste_percent = 25,
+    magic_haste = 0,
+    job_ability_haste = 0,
+    debuff = 0,
+    dual_wield_traits = 15,
+  }
+  for key, value in pairs(overrides or {}) do
+    input[key] = value
+  end
+
+  local result, err = calculation.calculate(input)
+  if not result then
+    error(err, 2)
+  end
+  return result
+end
+
+assert_equal(calculation.equipment_haste_fraction(25), 256,
+    '25 percent equipment haste reaches the category cap')
+assert_equal(calculation.equipment_haste_fraction(24), 245,
+    'equipment haste percentages use the established /1024 conversion')
+assert_equal(calculation.equipment_haste_fraction(22.65625), 232,
+    'decimal equipment haste can express an exact /1024 assumption')
+
+local invalid, invalid_err = calculation.equipment_haste_fraction(26)
+assert_equal(invalid, nil, 'equipment haste above the cap is rejected')
+assert_equal(invalid_err, 'equipment haste must be a number from 0 through 25',
+    'invalid equipment haste includes a useful error')
+
+local result = calculate()
+assert_equal(result.haste.total.actual.fraction, 256,
+    'equipment haste contributes to total haste')
+assert_equal(result.dual_wield.total_needed, 74,
+    'equipment haste only dual wield requirement')
+assert_equal(result.dual_wield.actual_needed, 59,
+    'dual wield traits are subtracted from the requirement')
+
+result = calculate({magic_haste=307})
+assert_equal(result.haste.total.actual.fraction, 563,
+    'Haste II combines with equipment haste')
+assert_equal(result.dual_wield.total_needed, 56,
+    'Haste II dual wield requirement')
+
+result = calculate({equipment_haste_percent=24, magic_haste=307})
+assert_equal(result.haste.eq.actual.fraction, 245,
+    'configured equipment haste is used')
+assert_equal(result.dual_wield.total_needed, 57,
+    'lower equipment haste changes the dual wield requirement')
+
+result = calculate({magic_haste=900, job_ability_haste=400})
+assert_equal(result.haste.ma.actual.fraction, 448,
+    'magic haste category is capped')
+assert_equal(result.haste.ja.actual.fraction, 256,
+    'job ability haste category is capped')
+assert_equal(result.haste.total.actual.fraction, 820,
+    'total haste is capped')
+assert_equal(result.dual_wield.total_needed, 0,
+    'haste-capped dual wield requirement')
+
+result = calculate({magic_haste=600, debuff=200})
+assert_equal(result.haste.total.actual.fraction, 656,
+    'debuffs reduce magic haste before its category cap')
+
+result = calculate({dual_wield_traits=0})
+assert_equal(result.dual_wield.total_needed, -1,
+    'no dual wield capability has no requirement')
+assert_equal(result.dual_wield.actual_needed, -1,
+    'no dual wield capability has no gear target')
+
+print(('ok - %d assertions'):format(test_count))

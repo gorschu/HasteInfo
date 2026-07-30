@@ -45,6 +45,7 @@ config = require('config')
 texts = require('texts')
 files = require('files')
 inspect = require('inspect')
+haste_calculator = require('calculation')
 
 require('statics')
 require('job_determination')
@@ -102,6 +103,17 @@ function init()
   update_player_info()
 
   settings, ui_settings = load_settings(default_settings, default_ui_settings)
+  local _, equipment_haste_error =
+      haste_calculator.equipment_haste_fraction(
+          settings.assumed_equipment_haste_percent)
+  if equipment_haste_error then
+    local invalid_value = tostring(settings.assumed_equipment_haste_percent)
+    settings.assumed_equipment_haste_percent =
+        default_settings.assumed_equipment_haste_percent
+    windower.add_to_chat(123, chat_d_blue
+        ..'HasteInfo: Invalid assumed equipment haste "'..invalid_value
+        ..'"; using '..settings.assumed_equipment_haste_percent..'%.')
+  end
   whitelist = load_whitelist()
   ui = load_ui(ui_settings)
 
@@ -2033,6 +2045,33 @@ windower.register_event('addon command', function(cmd, ...)
       end
       report(skip_recalculate, true) -- Force report to send
       windower.add_to_chat(001, chat_d_blue..'HasteInfo: '..(not skip_recalculate and 'Recalculating stats and s' or 'S')..'ending report as requested.')
+    elseif S{'equipmenthaste', 'gearhaste', 'eqhaste'}:contains(cmd) then
+      if not args[1] then
+        local equipment_haste =
+            haste_calculator.equipment_haste_fraction(
+                settings.assumed_equipment_haste_percent)
+        windower.add_to_chat(001, chat_d_blue
+            ..'HasteInfo: Assuming '..chat_white
+            ..settings.assumed_equipment_haste_percent
+            ..'% equipment haste ('..equipment_haste..'/1024)'
+            ..chat_d_blue..'.')
+      else
+        local value = tonumber(args[1])
+        local equipment_haste, err =
+            haste_calculator.equipment_haste_fraction(value)
+        if not equipment_haste then
+          windower.add_to_chat(123, chat_d_blue
+              ..'HasteInfo: Invalid value; '..err..'.')
+        else
+          settings.assumed_equipment_haste_percent = value
+          save_settings()
+          report(false, true)
+          windower.add_to_chat(001, chat_d_blue
+              ..'HasteInfo: Now assuming '..chat_white..value
+              ..'% equipment haste ('..equipment_haste..'/1024)'
+              ..chat_d_blue..'.')
+        end
+      end
     elseif S{'pause', 'freeze', 'stop', 'halt', 'off', 'disable'}:contains(cmd) then
       -- Pause updating UI and sending reports, but keep updating tracked buffs and haste effects
       reports_paused = true
@@ -2163,6 +2202,7 @@ windower.register_event('addon command', function(cmd, ...)
 			windower.add_to_chat(6, chat_l_blue..	'    reset ' .. chat_white .. ': Reset details to default settings')
       windower.add_to_chat(6, chat_l_blue..	'//hi pause ' .. chat_white .. ': Pause haste reports (but continues processing)')
       windower.add_to_chat(6, chat_l_blue..	'//hi play ' .. chat_white .. ': Unpause haste reports (but continues processing)')
+      windower.add_to_chat(6, chat_l_blue..	'//hi equipmenthaste [0-25] ' .. chat_white .. ': Show or set assumed equipment haste')
       windower.add_to_chat(6, chat_l_blue..	'//hi defaultpotency ' .. chat_white .. ': Toggle defaults between min/max')
 			windower.add_to_chat(6, chat_l_blue..	'    geo [num] ' .. chat_white .. ': Set default potency for Geomancy')
 			windower.add_to_chat(6, chat_l_blue..	'    march [num] ' .. chat_white .. ': Set default potency for Marches')

@@ -70,44 +70,20 @@ function calculate_stats()
     stats['haste']['ja']['uncapped']['fraction'] = stats['haste']['ja']['uncapped']['fraction'] + me.samba.potency
   end
 
-  -- Even without category caps, there is a hard limit for what the server will calculate (I think)
-  for haste_cat, t in pairs(stats['haste']) do
-    t['uncapped']['fraction'] = math.min(t['uncapped']['fraction'], 1024)
+  local result, err = haste_calculator.calculate({
+    equipment_haste_percent = settings.assumed_equipment_haste_percent,
+    magic_haste = stats.haste.ma.uncapped.fraction,
+    job_ability_haste = stats.haste.ja.uncapped.fraction,
+    debuff = stats.haste.debuff.uncapped.fraction,
+    dual_wield_traits = stats.dual_wield.traits,
+  })
+  if not result then
+    log('Unable to calculate haste: '..err)
+    return
   end
 
-  -- Calculate percent values
-  for haste_cat, t in pairs(stats['haste']) do
-    -- Get uncapped fraction
-    local uncapped_frac = t['uncapped']['fraction']
-    -- Calculate fraction as percentage
-    local uncapped_perc = percent(uncapped_frac)
-    t['uncapped']['percent'] = uncapped_perc
-    
-    -- Calculate actual values (include caps)
-    local capped_frac = math.min(uncapped_frac, haste_caps[haste_cat]['fraction'])
-    t['actual']['fraction'] = capped_frac
-    local capped_perc = math.min(uncapped_perc, haste_caps[haste_cat]['percent'])
-    t['actual']['percent'] = capped_perc
-  end
-  
-  -- Calculate total haste (must use actual values with category caps)
-  local ma_total = math.min(stats.haste.ma.uncapped.fraction
-                            - stats.haste.debuff.uncapped.fraction,
-                            haste_caps.ma.fraction)
-  stats.haste.total.uncapped.fraction = ma_total + stats.haste.ja.actual.fraction + stats.haste.eq.actual.fraction
-  stats.haste.total.actual.fraction = math.min(stats.haste.total.uncapped.fraction, haste_caps.total.fraction)
-  
-  stats.haste.total.uncapped.percent = percent(stats.haste.total.uncapped.fraction)
-  stats.haste.total.actual.percent = math.min(stats.haste.total.uncapped.percent, haste_caps.total.percent)
-
-  -- Determine dual wield needed
-  if stats.dual_wield.traits == 0 then -- Unable to dual wield weapons at all
-    stats.dual_wield.total_needed = -1
-    stats.dual_wield.actual_needed = -1
-  else -- Never allow to be negative
-    stats.dual_wield.total_needed =  math.max(math.ceil((1 - (0.2 / ( (1024 - stats.haste.total.actual.fraction) / 1024))) * 100), 0)
-    stats.dual_wield.actual_needed = math.max(stats.dual_wield.total_needed - stats.dual_wield.traits, 0)
-  end
+  stats.haste = result.haste
+  stats.dual_wield = result.dual_wield
 end
 
 function read_dw_traits(dontReport)

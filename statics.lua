@@ -134,6 +134,7 @@ default_settings = {
   show_party = true,
   show_breakdown = true,
   summary_mode = 2,
+  assumed_equipment_haste_percent=25,
   default_geomancy=10,
   default_march=8,
   whitelist_enabled=true,
@@ -167,28 +168,7 @@ default_ui_settings = {
 NAME_MAX_CHAR_COUNT = 16
 
 -- Fraction caps are all numerators. The denominator for each is 1024.
-haste_caps = {
-  ['total'] = {
-    ['percent'] = 80,
-    ['fraction'] = 820
-  },
-  ['ma'] = {
-    ['percent'] = 43.75,
-    ['fraction'] = 448
-  },
-  ['ja'] = {
-    ['percent'] = 25,
-    ['fraction'] = 256
-  },
-  ['eq'] = {
-    ['percent'] = 25,
-    ['fraction'] = 256
-  },
-  ['debuff'] = {
-    ['percent'] = 100,
-    ['fraction'] = 1024
-  },
-}
+haste_caps = haste_calculator.caps
 
 -- Haste potencies are all the numerator portion of a fraction whose denominator is 1024.
 -- Ex. If Geo-Haste is 306, that means it's 306/1024, or ~29.9%.

@@ -94,7 +94,7 @@ function update_ui_text(force_update)
     str = str..' | Haste: '..total_haste..perc
     str = str..(settings.show_fractions and '/1024' or '')
     if settings.summary_mode == 2 then
-      str = str..' ('..ma_haste..perc..' MA, '..ja_haste..perc..' JA, '..eq_haste..perc..' EQ, '..debuff..perc..' Debuff)'
+      str = str..' ('..ma_haste..perc..' MA, '..ja_haste..perc..' JA, '..eq_haste..perc..' assumed EQ, '..debuff..perc..' Debuff)'
     end
     lines:append(str)
   end
